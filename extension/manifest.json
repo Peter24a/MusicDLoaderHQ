@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "YT Music Local Wrapper",
+  "description": "Personal overlay player for music.youtube.com.",
+  "version": "0.2.0",
+  "action": {
+    "default_title": "YT Music Wrapper",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "shared/utils.js",
+        "shared/icons.js",
+        "content/selectors.js",
+        "content/extension-bridge.js",
+        "content/player-reader.js",
+        "content/overlay-view.js",
+        "content/player-actions.js",
+        "content/remote-actions.js",
+        "content/messaging.js",
+        "content/media-events.js",
+        "content.js"
+      ],
+      "css": [
+        "content/base.css",
+        "content/layout.css",
+        "content/controls.css",
+        "content/states.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": [
+    "activeTab",
+    "storage",
+    "tabs",
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://music.youtube.com/*",
+    "https://*.youtube.com/*",
+    "http://localhost/*"
+  ]
+}

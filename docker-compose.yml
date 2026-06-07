@@ -1,0 +1,14 @@
+services:
+  ytmw-server:
+    build:
+      context: ./server
+    container_name: ytmw-server
+    init: true
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DOWNLOADS_DIR: /downloads
+      NODE_ENV: production
+    volumes:
+      - ${YTMW_DOWNLOADS_DIR:-${USERPROFILE:-${HOME}}/Downloads/YTMusic}:/downloads

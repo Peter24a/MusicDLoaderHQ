@@ -1,0 +1,27 @@
+# Node dependencies
+node_modules/
+npm-debug.log
+
+# yt-dlp binaries
+yt-dlp
+yt-dlp.exe
+yt-dlp_linux
+yt-dlp_macos
+
+# Download artifacts and local configuration
+.env
+.env.local
+cookies.txt
+downloads/*
+!downloads/.gitkeep
+*.webm
+*.mp3
+*.m4a
+*.wav
+*.flac
+*.part
+*.ytdl
+
+# OS generated files
+.DS_Store
+Thumbs.db

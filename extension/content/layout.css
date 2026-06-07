@@ -1,0 +1,126 @@
+.ytmw__shell {
+  align-items: start;
+  backdrop-filter: blur(34px) saturate(170%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.15), transparent 34%),
+    var(--ytmw-bg);
+  border: 1px solid var(--ytmw-line);
+  border-radius: 28px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.46), 0 0 0 1px rgba(125, 211, 252, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 54px;
+  min-height: 210px;
+  overflow: hidden;
+  padding: 12px;
+  transition: border-radius 0.34s ease, box-shadow 0.34s ease, min-height 0.34s ease;
+}
+
+.ytmw:hover .ytmw__shell,
+.ytmw:focus-within .ytmw__shell {
+  border-radius: 34px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.54), 0 0 0 1px rgba(167, 243, 208, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  grid-template-columns: 70px minmax(0, 1fr);
+  min-height: 300px;
+}
+
+.ytmw__art {
+  aspect-ratio: 1;
+  background: var(--ytmw-panel);
+  border-radius: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  height: 54px;
+  object-fit: cover;
+  width: 54px;
+}
+
+.ytmw__meta {
+  align-self: center;
+  min-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateX(12px);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+  width: 0;
+}
+
+.ytmw:hover .ytmw__meta,
+.ytmw:focus-within .ytmw__meta {
+  opacity: 1;
+  transform: translateX(0);
+  width: auto;
+}
+
+.ytmw__title,
+.ytmw__artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ytmw__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ytmw__artist {
+  color: var(--ytmw-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
+.ytmw__transport,
+.ytmw__right,
+.ytmw__timeline {
+  align-items: center;
+  display: flex;
+}
+
+.ytmw__transport,
+.ytmw__right,
+.ytmw__timeline {
+  gap: 10px;
+}
+
+.ytmw__transport {
+  flex-direction: column;
+  grid-row: span 3;
+  justify-content: center;
+}
+
+.ytmw:hover .ytmw__transport,
+.ytmw:focus-within .ytmw__transport {
+  align-self: center;
+}
+
+.ytmw__timeline {
+  grid-column: 2;
+  justify-self: stretch;
+  max-height: 0;
+  min-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-6px);
+  transition: max-height 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
+}
+
+.ytmw__right {
+  flex-wrap: wrap;
+  grid-column: 2;
+  justify-content: flex-start;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-6px);
+  transition: max-height 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
+}
+
+.ytmw:hover .ytmw__timeline,
+.ytmw:focus-within .ytmw__timeline,
+.ytmw:hover .ytmw__right,
+.ytmw:focus-within .ytmw__right {
+  max-height: 90px;
+  opacity: 1;
+  transform: translateY(0);
+}

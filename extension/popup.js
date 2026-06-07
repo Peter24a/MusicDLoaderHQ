@@ -1,0 +1,1 @@
+globalThis.YTMW.popupActions.startPopup();

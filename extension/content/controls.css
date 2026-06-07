@@ -1,0 +1,115 @@
+.ytmw__btn,
+.ytmw__wake {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--ytmw-text);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  height: 42px;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+  transition: all 0.2s ease;
+  width: 42px;
+}
+
+.ytmw__btn:hover,
+.ytmw__wake:hover {
+  background: var(--ytmw-panel);
+  transform: scale(1.05);
+}
+
+.ytmw__btn:active,
+.ytmw__wake:active {
+  transform: scale(0.95);
+}
+
+.ytmw__btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+  transform: none;
+}
+
+.ytmw__btn--play {
+  background: var(--ytmw-text);
+  color: #0a0b0f;
+  height: 50px;
+  width: 50px;
+}
+
+.ytmw__btn--play:hover {
+  background: var(--ytmw-accent-strong);
+  box-shadow: 0 0 16px var(--ytmw-accent-glow);
+  color: #000;
+  transform: scale(1.05);
+}
+
+.ytmw__btn--small {
+  color: var(--ytmw-muted);
+  height: 40px;
+  width: 40px;
+}
+
+.ytmw__btn--small:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ytmw-text);
+}
+
+.ytmw__time {
+  color: var(--ytmw-muted);
+  flex: 0 0 42px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: center;
+}
+
+.ytmw__range {
+  accent-color: var(--ytmw-accent);
+  appearance: none;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 2px;
+  cursor: pointer;
+  height: 4px;
+  outline: none;
+}
+
+.ytmw__range::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--ytmw-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--ytmw-accent-glow);
+  cursor: pointer;
+  height: 12px;
+  transition: transform 0.2s;
+  width: 12px;
+}
+
+.ytmw__range::-webkit-slider-thumb:hover {
+  transform: scale(1.4);
+}
+
+.ytmw__progress {
+  min-width: 150px;
+  width: 100%;
+}
+
+.ytmw__volume {
+  width: 96px;
+}
+
+.ytmw__wake {
+  backdrop-filter: blur(20px);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), transparent), var(--ytmw-bg);
+  border: 1px solid var(--ytmw-line);
+  border-radius: 22px 0 0 22px;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(125, 211, 252, 0.12);
+  display: none;
+  height: 64px;
+  position: absolute;
+  inset: 0;
+  width: 42px;
+}
