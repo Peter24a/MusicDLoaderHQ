@@ -39,6 +39,9 @@
           <button class="ytmw__btn ytmw__btn--small" type="button" data-action="compact" title="Compact mode" aria-label="Compact mode">${icons.window(20)}</button>
           <button class="ytmw__btn ytmw__btn--small" type="button" data-action="hide" title="Hide player" aria-label="Hide player">${icons.close(20)}</button>
         </div>
+        <div class="ytmw__queue" style="display: none;">
+          <span class="ytmw__queue_text">Descargando...</span>
+        </div>
       </div>
     `;
 
@@ -49,6 +52,8 @@
       elapsed: root.querySelector(".ytmw__elapsed"),
       playButton: root.querySelector("[data-action='play']"),
       progress: root.querySelector(".ytmw__progress"),
+      queueBar: root.querySelector(".ytmw__queue"),
+      queueText: root.querySelector(".ytmw__queue_text"),
       title: root.querySelector(".ytmw__title"),
       volume: root.querySelector(".ytmw__volume"),
       wake: root.querySelector(".ytmw__wake")
@@ -128,6 +133,32 @@
       }
     };
 
+    const setQueueStatus = (statusData) => {
+      const active = statusData?.active;
+      const queueList = statusData?.queue;
+
+      if (!active && (!queueList || queueList.length === 0)) {
+        if (elements.queueBar) elements.queueBar.style.display = "none";
+        return;
+      }
+
+      if (elements.queueBar && elements.queueText) {
+        elements.queueBar.style.display = "block";
+        if (active) {
+          const itemTotal = active.itemTotal || 1;
+          const itemIndex = active.itemIndex || 1;
+          const badge = itemTotal > 1 ? `[${itemIndex}/${itemTotal}] ` : "";
+          const name = active.currentTrack || active.playlistTitle || "Descargando";
+          const pct = active.overallPercent ? ` (${active.overallPercent}%)` : "";
+          const eta = active.eta ? ` • ETA: ${active.eta}` : "";
+          const qCount = queueList && queueList.length > 0 ? ` [+${queueList.length} en cola]` : "";
+          elements.queueText.textContent = `📥 ${badge}${name}${pct}${eta}${qCount}`;
+        } else if (queueList && queueList.length > 0) {
+          elements.queueText.textContent = `⏳ En cola (${queueList.length}): ${queueList[0].playlistTitle || "Playlist"}`;
+        }
+      }
+    };
+
     return {
       elements,
       flashButton,
@@ -136,7 +167,8 @@
       setButtonBusy,
       setButtonIcon,
       setCompact,
-      setHidden
+      setHidden,
+      setQueueStatus
     };
   };
 

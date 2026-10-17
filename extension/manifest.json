@@ -47,6 +47,7 @@
   "host_permissions": [
     "https://music.youtube.com/*",
     "https://*.youtube.com/*",
-    "http://localhost/*"
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ]
 }

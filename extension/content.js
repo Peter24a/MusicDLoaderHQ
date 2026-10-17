@@ -155,5 +155,16 @@
     mediaWatcher = { stop: () => clearInterval(state.remoteTimer) };
     state.remoteTimer = setInterval(update, 1000);
   }
+
+  const checkDownloadProgress = () => {
+    namespace.extensionBridge.sendRuntime({ type: "ytmw-download-status" }, (res) => {
+      if (res?.ok && res.data) {
+        view.setQueueStatus(res.data);
+      }
+    });
+  };
+  setInterval(checkDownloadProgress, 1200);
+  checkDownloadProgress();
+
   update();
 })();

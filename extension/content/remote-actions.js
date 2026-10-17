@@ -22,7 +22,7 @@
 
       bridge.getLocal("isPremium", (data) => {
         bridge.sendRuntime({
-          isPremium: Boolean(data.isPremium),
+          isPremium: data.isPremium !== false,
           playlist: action === "download-playlist",
           type: "ytmw-download",
           url: snapshot.url

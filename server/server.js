@@ -22,16 +22,35 @@ function isAllowedCorsOrigin(origin) {
   }
 }
 
+const queue = [];
+let currentJob = null;
+const history = [];
+
 const allowCorsOrigin = (origin, callback) => {
   const allowed = isAllowedCorsOrigin(origin);
-  callback(allowed ? null : new Error("Origin not allowed"), allowed);
+  callback(null, allowed);
 };
 
 app.use(cors({ origin: allowCorsOrigin }));
 app.use(express.json({ limit: "5mb" }));
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, downloadsDir });
+  res.json({
+    ok: true,
+    downloadsDir,
+    activeDownloads: currentJob ? 1 : 0,
+    queueLength: queue.length,
+    uptime: Math.floor(process.uptime())
+  });
+});
+
+app.get("/status", (_req, res) => {
+  res.json({
+    active: currentJob ? currentJob.toJSON() : null,
+    queue: queue.map((j) => j.toJSON()),
+    queueLength: queue.length,
+    history: history.slice(0, 5)
+  });
 });
 
 function ensureDownloadsDir() {
@@ -104,26 +123,27 @@ function resolveYtDlpPath() {
 function buildYtDlpArgs({ cookieFile, isPlaylist, isPremium, url }) {
   const args = [
     url,
-    "-f", "bestaudio",
+    "-f", "bestaudio/best",
+    "-S", "abr,asr",
+    "-N", "8",
+    "--buffer-size", "16M",
     "-x",
     "--audio-format", "best",
     "--audio-quality", "0",
+    "--postprocessor-args", "ffmpeg:-threads 0",
     "--embed-metadata",
     "--embed-thumbnail",
     "--no-mtime",
-    "--force-ipv4"
+    "--force-ipv4",
+    "--js-runtimes", "node"
   ];
-
-  if (isPremium) {
-    args.push("--js-runtimes", "node");
-  }
 
   if (isPlaylist) {
     args.push("--playlist-end", "100");
-    args.push("-o", path.join(downloadsDir, "%(playlist)s", "%(title)s - %(artist)s.%(ext)s"));
+    args.push("-o", path.join(downloadsDir, "%(playlist)s", "%(title)s - %(artist,creator,uploader)s.%(ext)s"));
   } else {
     args.push("--no-playlist");
-    args.push("-o", path.join(downloadsDir, "%(title)s - %(artist)s.%(ext)s"));
+    args.push("-o", path.join(downloadsDir, "%(title)s - %(artist,creator,uploader)s.%(ext)s"));
   }
 
   if (cookieFile) {
@@ -133,12 +153,164 @@ function buildYtDlpArgs({ cookieFile, isPlaylist, isPremium, url }) {
   return args;
 }
 
+class DownloadJob {
+  constructor({ url, isPlaylist, isPremium, cookies }) {
+    this.id = `job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    this.url = url;
+    this.isPlaylist = Boolean(isPlaylist);
+    this.isPremium = Boolean(isPremium);
+    this.cookies = cookies || [];
+    this.playlistTitle = this.isPlaylist ? "Playlist" : "Canción";
+    this.currentTrack = "";
+    this.status = "queued";
+    this.itemIndex = 0;
+    this.itemTotal = this.isPlaylist ? 0 : 1;
+    this.trackPercent = 0;
+    this.overallPercent = 0;
+    this.speed = "";
+    this.eta = "";
+    this.fileSize = "";
+    this.addedAt = Date.now();
+    this.startedAt = null;
+    this.completedAt = null;
+    this.error = null;
+    this.process = null;
+  }
+
+  toJSON() {
+    return {
+      id: this.id,
+      url: this.url,
+      isPlaylist: this.isPlaylist,
+      isPremium: this.isPremium,
+      playlistTitle: this.playlistTitle,
+      currentTrack: this.currentTrack,
+      status: this.status,
+      itemIndex: this.itemIndex,
+      itemTotal: this.itemTotal,
+      remainingItems: Math.max(0, this.itemTotal - this.itemIndex),
+      trackPercent: this.trackPercent,
+      overallPercent: this.overallPercent,
+      speed: this.speed,
+      eta: this.eta,
+      fileSize: this.fileSize,
+      addedAt: this.addedAt,
+      startedAt: this.startedAt,
+      completedAt: this.completedAt,
+      error: this.error
+    };
+  }
+}
+
+function startWorker() {
+  if (currentJob || queue.length === 0) {
+    return;
+  }
+
+  currentJob = queue.shift();
+  currentJob.status = "downloading";
+  currentJob.startedAt = Date.now();
+  currentJob.itemIndex = currentJob.isPlaylist ? 0 : 1;
+  currentJob.itemTotal = currentJob.isPlaylist ? 0 : 1;
+
+  console.log(`\n[+] [Cola] Iniciando descarga ${currentJob.id} (${currentJob.isPlaylist ? "Playlist" : "Canción"}): ${currentJob.url}${currentJob.isPremium ? " (Premium)" : ""}`);
+
+  let cookieBundle = null;
+  try {
+    cookieBundle = currentJob.isPremium ? createTemporaryCookieFile(currentJob.cookies) : null;
+    const ytDlpArgs = buildYtDlpArgs({
+      cookieFile: cookieBundle?.file,
+      isPlaylist: currentJob.isPlaylist,
+      isPremium: currentJob.isPremium,
+      url: currentJob.url
+    });
+
+    const child = spawn(resolveYtDlpPath(), ytDlpArgs, { windowsHide: true });
+    currentJob.process = child;
+
+    const parseOutput = (data) => {
+      const text = data.toString();
+      process.stdout.write(text);
+
+      const playlistMatch = text.match(/Downloading playlist:\s*(.+)/i);
+      if (playlistMatch) {
+        currentJob.playlistTitle = playlistMatch[1].trim();
+      }
+
+      const itemMatch = text.match(/Downloading item\s+(\d+)\s+of\s+(\d+)/i);
+      if (itemMatch) {
+        currentJob.itemIndex = parseInt(itemMatch[1], 10);
+        currentJob.itemTotal = parseInt(itemMatch[2], 10);
+        currentJob.trackPercent = 0;
+      }
+
+      const destMatch = text.match(/Destination:\s*.*?([^/\\]+)\.(?:webm|m4a|mp3|opus|webp)/i);
+      if (destMatch) {
+        currentJob.currentTrack = destMatch[1].trim();
+      }
+
+      const progMatch = text.match(/\[download\]\s+([\d\.]+)%\s+of\s+([^\s]+)\s+at\s+([^\s]+)\s+ETA\s+([^\s]+)/i);
+      if (progMatch) {
+        currentJob.trackPercent = parseFloat(progMatch[1]);
+        currentJob.fileSize = progMatch[2];
+        currentJob.speed = progMatch[3];
+        currentJob.eta = progMatch[4];
+
+        if (currentJob.itemTotal > 0) {
+          const completedTracks = Math.max(0, currentJob.itemIndex - 1);
+          const currentProgress = currentJob.trackPercent / 100;
+          currentJob.overallPercent = Math.min(100, Math.round(((completedTracks + currentProgress) / currentJob.itemTotal) * 100));
+        } else {
+          currentJob.overallPercent = Math.round(currentJob.trackPercent);
+        }
+      }
+    };
+
+    child.stdout.on("data", parseOutput);
+    child.stderr.on("data", (data) => process.stderr.write(data.toString()));
+
+    const finish = (error = null) => {
+      cookieBundle?.cleanup();
+      currentJob.completedAt = Date.now();
+      currentJob.process = null;
+
+      if (error) {
+        currentJob.status = "error";
+        currentJob.error = error;
+        console.error(`[x] [Cola] Falló descarga ${currentJob.id}: ${error}`);
+      } else {
+        currentJob.status = "completed";
+        currentJob.overallPercent = 100;
+        currentJob.trackPercent = 100;
+        console.log(`[+] [Cola] Descarga ${currentJob.id} completada exitosamente.`);
+      }
+
+      history.unshift(currentJob.toJSON());
+      if (history.length > 20) {
+        history.pop();
+      }
+
+      currentJob = null;
+      setTimeout(startWorker, 1000);
+    };
+
+    child.on("error", (err) => finish(err.message));
+    child.on("close", (code) => finish(code === 0 ? null : `Código de salida ${code}`));
+  } catch (err) {
+    cookieBundle?.cleanup();
+    currentJob.status = "error";
+    currentJob.error = err.message;
+    history.unshift(currentJob.toJSON());
+    currentJob = null;
+    setTimeout(startWorker, 1000);
+  }
+}
+
 app.post("/download", (req, res) => {
   const url = req.body.url;
   const isPlaylist = req.body.playlist === true;
   const isPremium = req.body.isPremium === true;
   const cookies = Array.isArray(req.body.cookies) ? req.body.cookies : [];
-  let cookieBundle = null;
 
   if (!url) {
     return res.status(400).json({ error: "Missing url parameter" });
@@ -148,55 +320,35 @@ app.post("/download", (req, res) => {
     return res.status(400).json({ error: "Only YouTube URLs are allowed" });
   }
 
-  try {
-    cookieBundle = isPremium ? createTemporaryCookieFile(cookies) : null;
-    const ytDlpArgs = buildYtDlpArgs({
-      cookieFile: cookieBundle?.file,
-      isPlaylist,
-      isPremium,
-      url
-    });
+  const job = new DownloadJob({
+    url,
+    isPlaylist,
+    isPremium,
+    cookies
+  });
 
-    console.log(`[+] Starting ${isPlaylist ? "playlist " : ""}download${isPremium ? " with Premium cookies" : ""}: ${url}`);
-    const child = spawn(resolveYtDlpPath(), ytDlpArgs, { windowsHide: true });
-    let responseSent = false;
+  queue.push(job);
+  const queuePos = currentJob ? queue.length : 0;
+  console.log(`[+] Encolado ${job.id} (${isPlaylist ? "Playlist" : "Canción"}). En cola: ${queue.length}`);
 
-    child.stdout.on("data", (data) => process.stdout.write(data.toString()));
-    child.stderr.on("data", (data) => process.stderr.write(data.toString()));
+  startWorker();
 
-    child.on("error", (error) => {
-      if (responseSent) {
-        return;
-      }
-      responseSent = true;
-      cookieBundle?.cleanup();
-      console.error(`[x] Could not start yt-dlp: ${error.message}`);
-      res.status(500).json({ error: "Could not start yt-dlp", message: error.message });
-    });
-
-    child.on("close", (code) => {
-      if (responseSent) {
-        return;
-      }
-      responseSent = true;
-      cookieBundle?.cleanup();
-      if (code === 0) {
-        console.log("[+] Download completed successfully.");
-        res.json({ success: true, message: "Downloaded successfully" });
-        return;
-      }
-
-      console.error(`[x] yt-dlp exited with code ${code}`);
-      res.status(500).json({ error: "Download failed", code });
-    });
-  } catch (error) {
-    cookieBundle?.cleanup();
-    res.status(500).json({ error: "Download setup failed", message: error.message });
-  }
+  res.json({
+    success: true,
+    jobId: job.id,
+    status: currentJob?.id === job.id ? "downloading" : "queued",
+    queuePosition: queuePos,
+    message: queuePos === 0 ? "Descarga iniciada" : `En cola (Posición #${queuePos})`
+  });
 });
 
 ensureDownloadsDir();
 removeLegacyCookiesFile();
+
+app.use((err, _req, res, _next) => {
+  console.error(`[x] Server error: ${err.message}`);
+  res.status(500).json({ error: "Internal server error", message: err.message });
+});
 
 app.listen(PORT, () => {
   console.log("\n======================================================");

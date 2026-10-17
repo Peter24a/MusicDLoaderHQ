@@ -124,3 +124,20 @@
   opacity: 1;
   transform: translateY(0);
 }
+
+.ytmw__queue {
+  grid-column: 1 / -1;
+  background: rgba(24, 198, 163, 0.15);
+  border: 1px solid rgba(24, 198, 163, 0.3);
+  color: #18c6a3;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+  max-width: 250px;
+}
+

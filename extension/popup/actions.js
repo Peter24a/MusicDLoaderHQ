@@ -28,7 +28,7 @@
     }
 
     chrome.storage.local.get("isPremium", (data) => {
-      toggle.checked = Boolean(data.isPremium);
+      toggle.checked = data.isPremium !== false;
     });
     toggle.addEventListener("change", (event) => {
       chrome.storage.local.set({ isPremium: event.target.checked });
@@ -70,7 +70,7 @@
     try {
       const premium = await chrome.storage.local.get("isPremium");
       const response = await chrome.runtime.sendMessage({
-        isPremium: Boolean(premium.isPremium),
+        isPremium: premium.isPremium !== false,
         playlist: action === "download-playlist",
         type: "ytmw-download",
         url
@@ -150,8 +150,63 @@
       });
     });
 
+    const updateDownloadStatus = () => {
+      chrome.runtime.sendMessage({ type: "ytmw-download-status" }, (res) => {
+        const container = document.getElementById("download-status");
+        if (!container) return;
+
+        const active = res?.ok ? res.data?.active : null;
+        const queueList = res?.ok ? res.data?.queue : [];
+
+        if (!active && (!queueList || queueList.length === 0)) {
+          container.style.display = "none";
+          return;
+        }
+
+        container.style.display = "block";
+
+        if (active) {
+          const titleEl = document.getElementById("ds-title");
+          const badgeEl = document.getElementById("ds-badge");
+          const trackEl = document.getElementById("ds-track");
+          const fillEl = document.getElementById("ds-bar-fill");
+          const percentEl = document.getElementById("ds-percent");
+          const etaEl = document.getElementById("ds-eta");
+
+          if (titleEl) titleEl.textContent = active.playlistTitle || "Descargando...";
+          if (badgeEl) {
+            badgeEl.textContent = active.itemTotal > 1
+              ? `${active.itemIndex}/${active.itemTotal}`
+              : `${active.overallPercent}%`;
+          }
+          if (trackEl) trackEl.textContent = active.currentTrack || "Procesando audio...";
+          if (fillEl) fillEl.style.width = `${active.overallPercent || 0}%`;
+          if (percentEl) {
+            const remainingTxt = active.itemTotal > 1 ? ` (${active.remainingItems} restantes)` : "";
+            percentEl.textContent = `${active.overallPercent || 0}%${remainingTxt}`;
+          }
+          if (etaEl) {
+            const speedTxt = active.speed ? ` • ${active.speed}` : "";
+            etaEl.textContent = active.eta ? `ETA: ${active.eta}${speedTxt}` : "Descargando...";
+          }
+        }
+
+        const queueEl = document.getElementById("ds-queue");
+        if (queueEl) {
+          if (queueList && queueList.length > 0) {
+            queueEl.style.display = "block";
+            queueEl.textContent = `📋 En cola (${queueList.length}): ${queueList.map((q) => q.playlistTitle || "Playlist").join(", ")}`;
+          } else {
+            queueEl.style.display = "none";
+          }
+        }
+      });
+    };
+
     setInterval(client.refresh, 700);
+    setInterval(updateDownloadStatus, 1000);
     client.refresh();
+    updateDownloadStatus();
   };
 
   namespace.popupActions = { startPopup };
